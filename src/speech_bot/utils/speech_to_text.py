@@ -1,42 +1,32 @@
-import torch
-import whisper
-from src.speech_bot.core.config import MODEL_NAME, TRANSCRIPTION_DEVICE
+from openai import OpenAI
+
+from src.speech_bot.core.config import MODEL_NAME, WHISPER_SERVER_URL
 from src.speech_bot.core.logger import logger
 
-use_gpu = TRANSCRIPTION_DEVICE == "GPU"
-if use_gpu and not torch.cuda.is_available():
-    logger.warning("Конфигурация запрашивает GPU, но CUDA недоступна. Автоматическое переключение на CPU.")
-    device = "cpu"
-else:
-    device = "cuda" if use_gpu else "cpu"
 
-use_fp16 = device == "cuda"
-
-logger.info(f"Настройки транскрибации: Устройство='{device}', Использовать FP16='{use_fp16}'.")
-
-try:
-    logger.info(f"Загрузка модели Whisper: '{MODEL_NAME}' на устройство '{device}'...")
-    model = whisper.load_model(MODEL_NAME, device=device)
-    logger.success(f"Модель Whisper '{MODEL_NAME}' успешно загружена.")
-except Exception:
-    logger.exception("КРИТИЧЕСКАЯ ОШИБКА: Не удалось загрузить модель Whisper. Бот не сможет обрабатывать аудио.")
-    model = None
+def _model_id(model: str) -> str:
+    if "/" in model:
+        return model
+    return f"Systran/faster-whisper-{model}"
 
 
 def transcribe_audio(audio_path: str) -> str | None:
-    if model is None:
-        logger.error("Попытка транскрибации без загруженной модели.")
-        return None
-
     if not audio_path:
         logger.warning("В функцию transcribe_audio был передан пустой путь к файлу.")
         return None
 
     try:
         logger.info(f"Начинаю транскрибацию файла: {audio_path}")
+        client = OpenAI(base_url=f"{WHISPER_SERVER_URL}/v1", api_key="not-needed")
 
-        result = model.transcribe(audio_path, fp16=use_fp16)
-        text = result.get("text", "").strip()
+        with open(audio_path, "rb") as f:
+            result = client.audio.transcriptions.create(
+                model=_model_id(MODEL_NAME),
+                file=f,
+                language="ru",
+            )
+
+        text = result.text.strip()
 
         if text:
             logger.success(f"Файл успешно транскрибирован. Длина текста: {len(text)}.")
