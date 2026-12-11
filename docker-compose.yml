@@ -7,8 +7,11 @@ services:
       - "8100:8100"
     volumes:
       - ~/.cache/huggingface:/root/.cache/huggingface
+      - ./speaches-overrides/whisper.py:/home/ubuntu/speaches/src/speaches/executors/whisper.py:ro
+      - ./speaches-overrides/main.py:/home/ubuntu/speaches/src/speaches/main.py:ro
     environment:
       UVICORN_PORT: 8100
+      UVICORN_WORKERS: 1  # Required for the process-wide FIFO inference queue.
       WHISPER__INFERENCE_DEVICE: cuda
       WHISPER__COMPUTE_TYPE: float32
       STT_MODEL_TTL: -1
